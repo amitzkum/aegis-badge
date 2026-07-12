@@ -58,6 +58,12 @@ Tests verify that resources are correctly isolated based on authentication statu
   * Asserts that guest users are redirected to login (`302`).
   * Asserts that regular participants or organizations are blocked with a `403 Forbidden`.
   * Asserts that administrators (superusers) successfully load the Command Center (`200 OK`).
+* **`test_auto_approve_badge_creation`**:
+  * Asserts that approved organizations can create new badges using the workstation form, and these badges are saved with their approval status preset to `True`.
+* **`test_login_redirection_flows`**:
+  * Asserts that administrators logging in via the login form are directly redirected to the Admin Command Center (`admin_dashboard`).
+  * Asserts that approved organizations logging in via the login form are directly redirected to the Organization Workstation panel (`org_dashboard`).
+  * Asserts that participants logging in are redirected to the onboarding landing page (`home`).
 
 ---
 

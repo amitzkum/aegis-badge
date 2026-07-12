@@ -223,6 +223,53 @@ class ViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'admin_dashboard.html')
 
+    def test_login_redirection_flows(self):
+        login_url = reverse('login')
+        
+        # 1. Login as superuser redirects to admin dashboard
+        response = self.client.post(login_url, {
+            'username': 'admin_user',
+            'password': 'adminpassword'
+        })
+        self.assertRedirects(response, reverse('admin_dashboard'))
+        self.client.logout()
+
+        # 2. Login as approved organization redirects to org dashboard
+        response = self.client.post(login_url, {
+            'username': 'org_approved',
+            'password': 'password123'
+        })
+        self.assertRedirects(response, reverse('org_dashboard'))
+        self.client.logout()
+
+        # 3. Login as regular participant redirects to home
+        response = self.client.post(login_url, {
+            'username': 'participant_user',
+            'password': 'password123'
+        })
+        self.assertRedirects(response, reverse('home'))
+        self.client.logout()
+
+    def test_auto_approve_badge_creation(self):
+        self.client.login(username='org_approved', password='password123')
+        dashboard_url = reverse('org_dashboard')
+        
+        # Create a mock image to satisfy required image field
+        image_content = b'\x47\x49\x46\x38\x39\x61\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff\x21\xf9\x04\x01\x00\x00\x00\x00\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x4c\x01\x00\x3b'
+        mock_image = SimpleUploadedFile('test_badge.gif', image_content, content_type='image/gif')
+
+        response = self.client.post(dashboard_url, {
+            'action': 'create_badge',
+            'title': 'New Auto Approved Badge',
+            'description': 'Description',
+            'image': mock_image,
+        })
+        self.assertRedirects(response, dashboard_url)
+        
+        badge = Badge.objects.get(title='New Auto Approved Badge')
+        self.assertTrue(badge.is_approved)
+        self.assertEqual(badge.created_by, self.org_approved)
+
     def test_htmx_badge_liking(self):
         assignment = BadgeAssignment.objects.create(
             badge=self.badge,

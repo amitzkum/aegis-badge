@@ -125,6 +125,10 @@ def register_org(request):
 def login_view(request):
     """Login view."""
     if request.user.is_authenticated:
+        if request.user.is_superuser:
+            return redirect('admin_dashboard')
+        elif request.user.is_org:
+            return redirect('org_dashboard')
         return redirect('home')
         
     if request.method == 'POST':
@@ -139,12 +143,23 @@ def login_view(request):
                     return render(request, 'login.html', {'form': form})
                 login(request, user)
                 messages.success(request, f"Welcome back, {user.username}!")
+                
+                # Check for redirect parameter
+                next_url = request.GET.get('next') or request.POST.get('next')
+                if next_url and next_url.startswith('/'):
+                    return redirect(next_url)
+                    
+                if user.is_superuser:
+                    return redirect('admin_dashboard')
+                elif user.is_org:
+                    return redirect('org_dashboard')
                 return redirect('home')
         else:
             messages.error(request, "Invalid username or password.")
     else:
         form = AuthenticationForm()
     return render(request, 'login.html', {'form': form})
+
 
 
 def logout_view(request):
@@ -263,11 +278,11 @@ def org_dashboard(request):
             if badge_form.is_valid():
                 badge = badge_form.save(commit=False)
                 badge.created_by = org
-                badge.is_approved = False  # requires admin approval
+                badge.is_approved = True  # Auto-approved for registered organizations
                 badge.save()
                 messages.success(
                     request, 
-                    f"Request to create badge '{badge.title}' submitted. Awaiting administrator approval."
+                    f"Badge '{badge.title}' created and activated successfully!"
                 )
                 return redirect('org_dashboard')
                 
