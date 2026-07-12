@@ -21,4 +21,5 @@ urlpatterns = [
     path('admin/stats/', views.admin_stats_fragment, name='admin_stats'),
     
     path('assignment/<int:assignment_id>/like/', views.toggle_like, name='toggle_like'),
+    path('badge/<int:badge_id>/', views.badge_detail, name='badge_detail'),
 ]

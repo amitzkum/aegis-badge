@@ -442,3 +442,20 @@ def admin_stats_fragment(request):
     </div>
     """
     return HttpResponse(html)
+
+
+def badge_detail(request, badge_id):
+    """
+    Renders the details of a specific badge, showing total holder count,
+    creation date, creator organization, and a list of participant holders.
+    """
+    badge = get_object_or_454(Badge, id=badge_id, is_approved=True)
+    holders = BadgeAssignment.objects.filter(badge=badge).select_related('recipient')
+    
+    context = {
+        'badge': badge,
+        'holders': holders,
+        'holder_count': holders.count(),
+    }
+    return render(request, 'badge_detail.html', context)
+
