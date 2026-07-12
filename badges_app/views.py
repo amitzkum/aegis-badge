@@ -19,7 +19,15 @@ from .forms import (
 
 def home(request):
     """
-    Landing / Explorer Page. Shows active badges, list of organizations,
+    Landing Page. Shows description of Aegis Badges,
+    options to register as participant or organization, and login links.
+    """
+    return render(request, 'home.html')
+
+
+def explore(request):
+    """
+    Explorer Portal. Shows active badges, list of organizations,
     and participants. Allows searching for badges and participants.
     """
     search_query = request.GET.get('q', '').strip()
@@ -61,7 +69,8 @@ def home(request):
         'search_query': search_query,
         'stats': stats,
     }
-    return render(request, 'home.html', context)
+    return render(request, 'explore.html', context)
+
 
 
 def register_user(request):
