@@ -53,7 +53,7 @@
         {% if badges_created %}
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {% for badge in badges_created %}
-                    <div class="bg-slate-900/50 hover:bg-slate-900 border border-slate-900 hover:border-slate-800 p-6 rounded-3xl transition duration-300 flex flex-col justify-between shadow-lg group">
+                    <a href="{% url 'badge_detail' badge.id %}" class="bg-slate-900/50 hover:bg-slate-900 border border-slate-900 hover:border-slate-800 p-6 rounded-3xl transition duration-300 flex flex-col justify-between shadow-lg group">
                         <div>
                             <!-- Badge Image -->
                             <div class="h-16 w-16 bg-slate-950 rounded-2xl border border-slate-800 p-2 flex items-center justify-center group-hover:scale-105 transition duration-300 mb-4">
@@ -70,7 +70,7 @@
                                 {{ badge.description }}
                             </p>
                         </div>
-                    </div>
+                    </a>
                 {% endfor %}
             </div>
         {% else %}

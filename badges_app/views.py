@@ -449,7 +449,7 @@ def badge_detail(request, badge_id):
     Renders the details of a specific badge, showing total holder count,
     creation date, creator organization, and a list of participant holders.
     """
-    badge = get_object_or_454(Badge, id=badge_id, is_approved=True)
+    badge = get_object_or_404(Badge, id=badge_id, is_approved=True)
     holders = BadgeAssignment.objects.filter(badge=badge).select_related('recipient')
     
     context = {
