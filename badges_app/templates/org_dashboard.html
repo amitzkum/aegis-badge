@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+
+{% block title %}Organization Dashboard | Aegis Badges{% endblock %}
+
+{% block content %}
+<div class="space-y-12">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-900 pb-6">
+        <div>
+            <h1 class="text-3xl font-extrabold text-white tracking-tight">Organization Control Panel</h1>
+            <p class="text-slate-400 text-sm mt-1">Propose badge designs, allot achievements, and manage current credentials.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="text-xs font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-3 py-1.5 rounded-full">
+                Issuer: {{ user.display_name }}
+            </span>
+        </div>
+    </div>
+
+    <!-- Forms Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        
+        <!-- 1. Propose Badge Form -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl relative">
+            <div class="absolute inset-0 bg-gradient-to-b from-indigo-500/5 to-transparent pointer-events-none rounded-3xl"></div>
+            <h2 class="text-xl font-bold text-white mb-2 flex items-center gap-2 relative z-10">
+                🎨 Propose Badge Template
+            </h2>
+            <p class="text-slate-400 text-xs mb-6 relative z-10">Create a badge template. Awaiting admin approval before you can allot it.</p>
+            
+            <form method="POST" enctype="multipart/form-data" class="space-y-4 relative z-10">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_badge">
+                
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Badge Title</label>
+                    {{ badge_form.title }}
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Badge Description</label>
+                    {{ badge_form.description }}
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Badge Graphic (Image)</label>
+                    <input type="file" name="image" required class="w-full text-sm text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-500/10 file:text-indigo-400 hover:file:bg-indigo-500/20 bg-slate-950 p-2 border border-slate-800 rounded-xl focus:outline-none transition">
+                </div>
+
+                <button type="submit" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl transition shadow-lg shadow-indigo-500/15">
+                    Submit Proposal
+                </button>
+            </form>
+        </div>
+
+        <!-- 2. Allot Badge Form -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl relative">
+            <div class="absolute inset-0 bg-gradient-to-b from-indigo-500/5 to-transparent pointer-events-none rounded-3xl"></div>
+            <h2 class="text-xl font-bold text-white mb-2 flex items-center gap-2 relative z-10">
+                🏅 Allot Badge to Participant
+            </h2>
+            <p class="text-slate-400 text-xs mb-6 relative z-10">Select an approved badge design and award it to a registered participant.</p>
+
+            {% if assign_form.fields.badge.queryset.exists %}
+                <form method="POST" class="space-y-4 relative z-10">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="assign_badge">
+                    
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Select Participant</label>
+                        {{ assign_form.recipient }}
+                    </div>
+                    
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Select Badge Template</label>
+                        {{ assign_form.badge }}
+                    </div>
+
+                    <button type="submit" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl transition shadow-lg shadow-indigo-500/15">
+                        Award Badge
+                    </button>
+                </form>
+            {% else %}
+                <div class="bg-slate-950 border border-slate-850 p-6 rounded-2xl text-center text-slate-500 relative z-10 mt-6">
+                    <p class="font-semibold text-amber-400/90 text-sm mb-2">No Approved Badges Available</p>
+                    <p class="text-xs leading-relaxed max-w-xs mx-auto">
+                        You do not have any approved badge designs yet. Propose a badge design first using the form on the left. Once the admin approves it, it will show up here.
+                    </p>
+                </div>
+            {% endif %}
+        </div>
+
+    </div>
+
+    <!-- Lists Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- Badge Templates Table -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl lg:col-span-1">
+            <h3 class="text-lg font-bold text-white mb-4">Badge Designs</h3>
+            {% if created_badges %}
+                <div class="flex flex-col gap-3">
+                    {% for badge in created_badges %}
+                        <div class="bg-slate-950/60 border border-slate-850 p-3 rounded-2xl flex items-center gap-3">
+                            <div class="h-10 w-10 bg-slate-900 rounded-xl border border-slate-800 flex-shrink-0 flex items-center justify-center p-1.5 overflow-hidden">
+                                {% if badge.image %}
+                                    <img src="{{ badge.image.url }}" alt="{{ badge.title }}" class="h-full w-full object-contain">
+                                {% else %}
+                                    🏆
+                                {% endif %}
+                            </div>
+                            <div class="flex-grow min-w-0">
+                                <h4 class="text-sm font-bold text-white truncate">{{ badge.title }}</h4>
+                                <p class="text-[10px] text-slate-500 mt-0.5 truncate">{{ badge.description }}</p>
+                            </div>
+                            <div>
+                                {% if badge.is_approved %}
+                                    <span class="text-[10px] font-bold bg-emerald-500/10 text-emerald-450 border border-emerald-500/20 px-2 py-0.5 rounded-full text-emerald-400">Approved</span>
+                                {% else %}
+                                    <span class="text-[10px] font-bold bg-amber-500/10 text-amber-450 border border-amber-500/20 px-2 py-0.5 rounded-full text-amber-400">Pending</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-sm text-slate-500 text-center py-6">No designs proposed yet.</p>
+            {% endif %}
+        </div>
+
+        <!-- Allotments Table -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl lg:col-span-2 overflow-hidden">
+            <h3 class="text-lg font-bold text-white mb-4">Active Badge Awards</h3>
+            
+            {% if allotments %}
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-800/80 text-left">
+                        <thead>
+                            <tr class="text-slate-450 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                <th class="pb-3 pr-4">Recipient</th>
+                                <th class="pb-3 px-4">Badge Title</th>
+                                <th class="pb-3 px-4">Date Awarded</th>
+                                <th class="pb-3 pl-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-850/60 text-sm text-slate-300">
+                            {% for allotment in allotments %}
+                                <tr class="hover:bg-slate-950/20 transition duration-150">
+                                    <td class="py-3.5 pr-4 truncate font-semibold text-white">
+                                        <a href="{% url 'profile' username=allotment.recipient.username %}" class="hover:underline">
+                                            {{ allotment.recipient.display_name }} (@{{ allotment.recipient.username }})
+                                        </a>
+                                    </td>
+                                    <td class="py-3.5 px-4 font-medium text-indigo-400">
+                                        {{ allotment.badge.title }}
+                                    </td>
+                                    <td class="py-3.5 px-4 text-xs text-slate-500">
+                                        {{ allotment.assigned_at|date:"M d, Y" }}
+                                    </td>
+                                    <td class="py-3.5 pl-4 text-right">
+                                        <!-- HTMX Revoke action deletes the row instantly -->
+                                        <button hx-post="{% url 'revoke_badge' allotment.id %}" 
+                                                hx-confirm="Are you sure you want to revoke the '{{ allotment.badge.title }}' badge from {{ allotment.recipient.username }}?"
+                                                hx-target="closest tr" 
+                                                hx-swap="outerHTML"
+                                                class="text-xs font-bold text-rose-400 hover:text-rose-350 hover:underline transition">
+                                            Revoke
+                                        </button>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="text-sm text-slate-500 text-center py-12">No badges have been allotted to participants yet.</p>
+            {% endif %}
+        </div>
+
+    </div>
+</div>
+{% endblock %}

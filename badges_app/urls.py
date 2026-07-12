@@ -1,0 +1,24 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path('', views.home, name='home'),
+    path('login/', views.login_view, name='login'),
+    path('logout/', views.logout_view, name='logout'),
+    path('register/', views.register_user, name='register_user'),
+    path('register/org/', views.register_org, name='register_org'),
+    
+    path('profile/edit-org/', views.edit_org_profile, name='edit_org_profile'),
+    path('profile/delete/', views.delete_user, name='delete_user'),
+    path('profile/<str:username>/', views.profile_view, name='profile'),
+    
+    path('org/dashboard/', views.org_dashboard, name='org_dashboard'),
+    path('org/revoke-badge/<int:assignment_id>/', views.revoke_badge, name='revoke_badge'),
+    
+    path('admin-dashboard/', views.admin_dashboard, name='admin_dashboard'),
+    path('admin/approve-org/<int:user_id>/', views.approve_org, name='approve_org'),
+    path('admin/approve-badge/<int:badge_id>/', views.approve_badge, name='approve_badge'),
+    path('admin/stats/', views.admin_stats_fragment, name='admin_stats'),
+    
+    path('assignment/<int:assignment_id>/like/', views.toggle_like, name='toggle_like'),
+]

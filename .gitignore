@@ -1,0 +1,20 @@
+# Virtual Environment
+.venv/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Django local DB
+db.sqlite3
+
+# Uploaded Media / Assets (ignore dynamic uploads, keep folder structure)
+assets/profiles/
+assets/badges/*
+!assets/badges/.gitkeep
+
+# OS specific files
+.DS_Store
+Thumbs.db
