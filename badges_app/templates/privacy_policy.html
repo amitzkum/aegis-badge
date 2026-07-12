@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block title %}Privacy Policy | Aegis Badges{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto my-8">
+    <div class="bg-slate-900 border border-slate-800 p-8 md:p-10 rounded-3xl shadow-2xl relative">
+        <div class="absolute inset-0 bg-gradient-to-b from-indigo-500/5 to-transparent pointer-events-none rounded-3xl"></div>
+        
+        <div class="border-b border-slate-850 pb-6 mb-8 relative z-10">
+            <h1 class="text-3xl font-extrabold text-white tracking-tight">Privacy Policy</h1>
+            <p class="text-slate-500 text-xs mt-1">Last Updated: July 13, 2026</p>
+        </div>
+
+        <div class="space-y-6 text-sm text-slate-300 leading-relaxed relative z-10">
+            <section class="space-y-3">
+                <h2 class="text-lg font-bold text-white">1. Introduction</h2>
+                <p>
+                    Welcome to Aegis Badges. We value your privacy and are committed to safeguarding your personal data. This Privacy Policy describes how we collect, use, and store information in our offline badging ecosystem.
+                </p>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="text-lg font-bold text-white">2. Information We Collect</h2>
+                <p>
+                    We collect minimal personal data to provide badge verification and profiles:
+                </p>
+                <ul class="list-disc pl-5 space-y-1.5 text-slate-400">
+                    <li><strong>Account Credentials</strong>: Username, email address, hashed password.</li>
+                    <li><strong>Participant Info</strong>: Names, bios, and profile pictures.</li>
+                    <li><strong>Organization Details</strong>: Public organization names and descriptions.</li>
+                    <li><strong>Credential Data</strong>: Badge template details (images, titles, descriptions) and historical allotting/revocation records.</li>
+                </ul>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="text-lg font-bold text-white">3. Local & Offline Data Storage</h2>
+                <p>
+                    <span class="text-indigo-400 font-semibold">Important Notice:</span> Aegis Badges is currently configured as a local, offline application. 
+                </p>
+                <p class="text-slate-400">
+                    All personal data, passwords, and badge records are stored directly inside a local SQLite database on your computer (`db.sqlite3`) and within the local `assets/` directory. No data is transmitted to external cloud systems, OAuth providers, or analytics platforms.
+                </p>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="text-lg font-bold text-white">4. How We Use Your Information</h2>
+                <p>
+                    Your data is solely used to:
+                </p>
+                <ul class="list-disc pl-5 space-y-1.5 text-slate-400">
+                    <li>Authenticate users (Participants, Organizations, and Administrators).</li>
+                    <li>Link allotted badges to their correct recipients.</li>
+                    <li>Manage interactive social feedback (Liking/unliking badges on profiles).</li>
+                    <li>Enable administrators to inspect and approve organization registrations.</li>
+                </ul>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="text-lg font-bold text-white">5. Security of Information</h2>
+                <p>
+                    Passwords are encrypted and stored locally using Django’s secure password hashing algorithms (PBKDF2 with SHA-256). Since the database is located entirely on your local machine, the security of this data is subject to your local operating system configurations.
+                </p>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="text-lg font-bold text-white">6. Updates to This Policy</h2>
+                <p>
+                    We may update this Privacy Policy as features evolve. Changes will be documented on this page with an updated revision date.
+                </p>
+            </section>
+        </div>
+    </div>
+</div>
+{% endblock %}

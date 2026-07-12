@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block title %}Terms of Service | Aegis Badges{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto my-8">
+    <div class="bg-slate-900 border border-slate-800 p-8 md:p-10 rounded-3xl shadow-2xl relative">
+        <div class="absolute inset-0 bg-gradient-to-b from-indigo-500/5 to-transparent pointer-events-none rounded-3xl"></div>
+        
+        <div class="border-b border-slate-850 pb-6 mb-8 relative z-10">
+            <h1 class="text-3xl font-extrabold text-white tracking-tight">Terms of Service</h1>
+            <p class="text-slate-500 text-xs mt-1">Last Updated: July 13, 2026</p>
+        </div>
+
+        <div class="space-y-6 text-sm text-slate-300 leading-relaxed relative z-10">
+            <section class="space-y-3">
+                <h2 class="text-lg font-bold text-white">1. Agreement to Terms</h2>
+                <p>
+                    By registering an account and using the Aegis Badges application, you agree to comply with and be bound by these Terms of Service. If you do not agree, please do not use the application.
+                </p>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="text-lg font-bold text-white">2. Account Registration and Roles</h2>
+                <p>
+                    The platform supports three distinct account levels:
+                </p>
+                <ul class="list-disc pl-5 space-y-1.5 text-slate-400">
+                    <li><strong>Participant Accounts</strong>: Personal profiles used to showcase earned credentials and interact (like/unlike) with peer profiles.</li>
+                    <li><strong>Organization Accounts</strong>: Professional entities allowed to propose badge designs and allot credentials to participants. Requires explicit administrator approval to become active.</li>
+                    <li><strong>Administrator Accounts</strong>: System operators with the authority to manage registrations, approve organization credentials, and audit systems.</li>
+                </ul>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="text-lg font-bold text-white">3. Badging and Credential Issuance</h2>
+                <p>
+                    Organizations possess sole authority over the badge templates they create and the allotments they issue. 
+                </p>
+                <p class="text-slate-400">
+                    Organizations reserve the right to <strong>revoke</strong> any allotted badge at their discretion. Revoked badges will be immediately detached from the participant's profile page and deleted from the database ledger.
+                </p>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="text-lg font-bold text-white">4. Acceptable Use</h2>
+                <p>
+                    All users agree not to:
+                </p>
+                <ul class="list-disc pl-5 space-y-1.5 text-slate-400">
+                    <li>Submit false or misleading organization names, user credentials, or bios.</li>
+                    <li>Upload inappropriate, copyrighted, or malicious images as badge icons or profile pictures.</li>
+                    <li>Attempt to bypass permission structures (such as trying to approve badges without superuser privileges).</li>
+                </ul>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="text-lg font-bold text-white">5. Disclaimer of Warranties</h2>
+                <p>
+                    Aegis Badges is provided "as is" and "as available", without warranty of any kind. Since the project runs as a local offline instance, the system operators do not guarantee database integrity in the event of local hardware failure, OS corruption, or manual database deletion.
+                </p>
+            </section>
+
+            <section class="space-y-3">
+                <h2 class="text-lg font-bold text-white">6. Termination</h2>
+                <p>
+                    Users and organizations can choose to terminate their relationship with Aegis Badges at any time by deleting their profiles via their settings pages. Account deletion is permanent and irreversible.
+                </p>
+            </section>
+        </div>
+    </div>
+</div>
+{% endblock %}

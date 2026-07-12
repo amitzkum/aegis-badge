@@ -22,4 +22,6 @@ urlpatterns = [
     
     path('assignment/<int:assignment_id>/like/', views.toggle_like, name='toggle_like'),
     path('badge/<int:badge_id>/', views.badge_detail, name='badge_detail'),
+    path('privacy-policy/', views.privacy_policy, name='privacy_policy'),
+    path('terms-of-service/', views.terms_of_service, name='terms_of_service'),
 ]

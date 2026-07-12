@@ -459,3 +459,18 @@ def badge_detail(request, badge_id):
     }
     return render(request, 'badge_detail.html', context)
 
+
+def privacy_policy(request):
+    """
+    Renders the privacy policy page.
+    """
+    return render(request, 'privacy_policy.html')
+
+
+def terms_of_service(request):
+    """
+    Renders the terms of service page.
+    """
+    return render(request, 'terms_of_service.html')
+
+
