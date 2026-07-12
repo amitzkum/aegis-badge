@@ -21,8 +21,21 @@ def home(request):
     """
     Landing Page. Shows description of Aegis Badges,
     options to register as participant or organization, and login links.
+    Also showcases most popular badges and organizations.
     """
-    return render(request, 'home.html')
+    popular_badges = Badge.objects.filter(is_approved=True).annotate(
+        num_earners=Count('assignments')
+    ).select_related('created_by').order_by('-num_earners')[:3]
+    
+    popular_orgs = User.objects.filter(is_org=True, is_approved_org=True).annotate(
+        num_issued=Count('allotted_assignments')
+    ).order_by('-num_issued')[:3]
+    
+    context = {
+        'popular_badges': popular_badges,
+        'popular_orgs': popular_orgs,
+    }
+    return render(request, 'home.html', context)
 
 
 def explore(request):

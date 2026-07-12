@@ -38,6 +38,69 @@
         </div>
     </div>
 
+    <!-- Trending / Popular Section -->
+    {% if popular_badges or popular_orgs %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <!-- Popular Badges -->
+        <div class="space-y-4">
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                🔥 Most Popular Badges
+            </h2>
+            {% if popular_badges %}
+                <div class="flex flex-col gap-3">
+                    {% for badge in popular_badges %}
+                        <a href="{% url 'badge_detail' badge.id %}" class="bg-slate-900/40 hover:bg-slate-900 border border-slate-900 hover:border-slate-800 p-4 rounded-2xl flex items-center gap-3.5 transition duration-200 group">
+                            <div class="h-12 w-12 bg-slate-955 rounded-xl border border-slate-850 flex-shrink-0 flex items-center justify-center p-1.5 overflow-hidden bg-slate-950">
+                                {% if badge.image %}
+                                    <img src="{{ badge.image.url }}" alt="{{ badge.title }}" class="h-full w-full object-contain">
+                                {% else %}
+                                    🏆
+                                {% endif %}
+                            </div>
+                            <div class="flex-grow min-w-0">
+                                <h4 class="text-sm font-bold text-white group-hover:text-indigo-400 transition truncate">{{ badge.title }}</h4>
+                                <p class="text-xs text-slate-500 truncate mt-0.5">By {{ badge.created_by.display_name }}</p>
+                            </div>
+                            <div class="bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[10px] font-bold px-2.5 py-1 rounded-lg shrink-0">
+                                {{ badge.num_earners }} Earner{{ badge.num_earners|pluralize }}
+                            </div>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-xs text-slate-500">No popular badges available yet.</p>
+            {% endif %}
+        </div>
+
+        <!-- Popular Organizations -->
+        <div class="space-y-4">
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                🏢 Top Issuers (Orgs)
+            </h2>
+            {% if popular_orgs %}
+                <div class="flex flex-col gap-3">
+                    {% for org in popular_orgs %}
+                        <a href="{% url 'profile' username=org.username %}" class="bg-slate-900/40 hover:bg-slate-900/80 border border-slate-900/60 p-4 rounded-2xl flex items-center gap-3.5 transition duration-200 group">
+                            <div class="h-10 w-10 bg-gradient-to-tr from-indigo-500/20 to-purple-500/20 rounded-xl border border-indigo-500/20 flex-shrink-0 flex items-center justify-center text-lg">
+                                🏢
+                            </div>
+                            <div class="flex-grow min-w-0">
+                                <h4 class="text-sm font-bold text-white group-hover:text-indigo-400 transition truncate">{{ org.display_name }}</h4>
+                                <p class="text-xs text-slate-500 truncate mt-0.5">{{ org.org_description|default:"Active Badge Issuer" }}</p>
+                            </div>
+                            <div class="bg-purple-500/10 border border-purple-500/20 text-purple-400 text-[10px] font-bold px-2.5 py-1 rounded-lg shrink-0">
+                                {{ org.num_issued }} Issued
+                            </div>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-xs text-slate-505 text-slate-500">No active organizations yet.</p>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Onboarding Options Cards -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8 pt-4">
         
