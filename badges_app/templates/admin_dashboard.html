@@ -3,7 +3,9 @@
 {% block title %}Admin Command Center | Aegis Badges{% endblock %}
 
 {% block content %}
-<div class="space-y-12">
+<!-- Wrapping dashboard in an Alpine component to manage tab states and searching -->
+<div class="space-y-12" x-data="{ activeTab: 'none', searchQuery: '' }">
+    
     <!-- Header -->
     <div class="flex justify-between items-center border-b border-slate-900 pb-6">
         <div>
@@ -17,28 +19,252 @@
         </div>
     </div>
 
-    <!-- Live Stats Grid (HTMX reactive) -->
+    <!-- Live Stats Grid (Clickable Cards acting as Tab triggers) -->
     <div id="stats-panel" 
          hx-get="{% url 'admin_stats' %}" 
          hx-trigger="refreshStats from:body" 
          hx-swap="outerHTML" 
          class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <div class="bg-slate-900/60 backdrop-blur-md p-5 rounded-2xl border border-slate-800">
+        
+        <!-- Tab 1: Participants -->
+        <div @click="activeTab = (activeTab === 'participants' ? 'none' : 'participants'); searchQuery = '';"
+             :class="activeTab === 'participants' ? 'border-indigo-500 bg-slate-900/90 shadow-lg shadow-indigo-500/5' : 'border-slate-800 bg-slate-900/60'"
+             class="p-5 rounded-2xl border backdrop-blur-md cursor-pointer hover:border-slate-700 transition duration-200 selection:bg-transparent">
             <p class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Total Participants</p>
             <h3 class="text-3xl font-bold text-white mt-1">{{ stats.participants_count }}</h3>
         </div>
-        <div class="bg-slate-900/60 backdrop-blur-md p-5 rounded-2xl border border-slate-800">
+        
+        <!-- Tab 2: Organizations -->
+        <div @click="activeTab = (activeTab === 'orgs' ? 'none' : 'orgs'); searchQuery = '';"
+             :class="activeTab === 'orgs' ? 'border-indigo-500 bg-slate-900/90 shadow-lg shadow-indigo-500/5' : 'border-slate-800 bg-slate-900/60'"
+             class="p-5 rounded-2xl border backdrop-blur-md cursor-pointer hover:border-slate-700 transition duration-200 selection:bg-transparent">
             <p class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Organizations (Appr.)</p>
             <h3 class="text-3xl font-bold text-indigo-400 mt-1">{{ stats.approved_orgs_count }}<span class="text-slate-500 text-lg">/{{ stats.orgs_count }}</span></h3>
         </div>
-        <div class="bg-slate-900/60 backdrop-blur-md p-5 rounded-2xl border border-slate-800">
+        
+        <!-- Tab 3: Badge Designs -->
+        <div @click="activeTab = (activeTab === 'badges' ? 'none' : 'badges'); searchQuery = '';"
+             :class="activeTab === 'badges' ? 'border-indigo-500 bg-slate-900/90 shadow-lg shadow-indigo-500/5' : 'border-slate-800 bg-slate-900/60'"
+             class="p-5 rounded-2xl border backdrop-blur-md cursor-pointer hover:border-slate-700 transition duration-200 selection:bg-transparent">
             <p class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Badges (Appr.)</p>
             <h3 class="text-3xl font-bold text-amber-400 mt-1">{{ stats.approved_badges_count }}<span class="text-slate-500 text-lg">/{{ stats.total_badges }}</span></h3>
         </div>
-        <div class="bg-slate-900/60 backdrop-blur-md p-5 rounded-2xl border border-slate-800">
+        
+        <!-- Non-tab: Total Assignments -->
+        <div @click="activeTab = 'none'" class="bg-slate-900/60 backdrop-blur-md p-5 rounded-2xl border border-slate-800 select-none">
             <p class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Total Assignments</p>
             <h3 class="text-3xl font-bold text-emerald-400 mt-1">{{ stats.assignments_count }}</h3>
         </div>
+    </div>
+
+    <!-- Management Drawer Section (Search and lists) -->
+    <div x-show="activeTab !== 'none'" 
+         x-transition:enter="transition ease-out duration-300"
+         x-transition:enter-start="opacity-0 -translate-y-4"
+         x-transition:enter-end="opacity-100 translate-y-0"
+         class="bg-slate-900 border border-slate-800 p-6 md:p-8 rounded-3xl shadow-2xl space-y-6"
+         x-cloak>
+        
+        <!-- Tab header and Search -->
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+            <div>
+                <h3 class="text-lg font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                    🛡️ Manage Directory: <span x-text="activeTab" class="text-indigo-400 lowercase capitalize"></span>
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">Filter records and perform administrative modifications.</p>
+            </div>
+            
+            <!-- Live client-side search bar -->
+            <div class="relative w-full sm:max-w-xs">
+                <input type="text" 
+                       x-model="searchQuery" 
+                       placeholder="Search records..." 
+                       class="w-full pl-9 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-2xl text-white text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-transparent transition placeholder-slate-600">
+                <svg xmlns="http://www.w3.org/2000/svg" class="absolute left-3 top-3 h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+            </div>
+        </div>
+
+        <!-- Tab List 1: All Participants -->
+        <div x-show="activeTab === 'participants'" class="overflow-x-auto">
+            {% if all_participants %}
+                <table class="min-w-full divide-y divide-slate-850 text-left">
+                    <thead>
+                        <tr class="text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+                            <th class="pb-3 pr-4">User Details</th>
+                            <th class="pb-3 px-4">Bio</th>
+                            <th class="pb-3 px-4">Badges Earned</th>
+                            <th class="pb-3 pl-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-850/60 text-sm text-slate-300">
+                        {% for participant in all_participants %}
+                            <tr x-show="!searchQuery || '{{ participant.username|lower }}'.includes(searchQuery.toLowerCase()) || '{{ participant.display_name|lower }}'.includes(searchQuery.toLowerCase()) || '{{ participant.email|lower }}'.includes(searchQuery.toLowerCase())" 
+                                class="hover:bg-slate-950/20 transition duration-150">
+                                <td class="py-3.5 pr-4 flex items-center gap-3">
+                                    <div class="h-9 w-9 bg-slate-950 rounded-xl border border-slate-800 flex items-center justify-center overflow-hidden flex-shrink-0">
+                                        {% if participant.profile_picture %}
+                                            <img src="{{ participant.profile_picture.url }}" alt="" class="h-full w-full object-cover">
+                                        {% else %}
+                                            <span class="text-xs text-slate-550 text-slate-550 font-bold uppercase">{{ participant.username|slice:":2" }}</span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="font-bold text-white truncate">{{ participant.display_name }}</div>
+                                        <div class="text-[10px] text-slate-500">@{{ participant.username }} • {{ participant.email }}</div>
+                                    </div>
+                                </td>
+                                <td class="py-3.5 px-4 text-xs text-slate-400 max-w-xs truncate leading-relaxed">
+                                    {{ participant.bio|default:"-" }}
+                                </td>
+                                <td class="py-3.5 px-4 font-bold text-indigo-455 text-xs text-indigo-400">
+                                    {{ participant.badge_count }} badge{{ participant.badge_count|pluralize }}
+                                </td>
+                                <td class="py-3.5 pl-4 text-right">
+                                    <button hx-post="{% url 'admin_delete_user' participant.id %}" 
+                                            hx-confirm="Are you sure you want to permanently delete participant account '@{{ participant.username }}'?"
+                                            hx-target="closest tr" 
+                                            hx-swap="outerHTML"
+                                            class="text-xs font-bold text-rose-400 hover:text-rose-350 hover:underline transition">
+                                        Delete User
+                                    </button>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="text-sm text-slate-500 py-6 text-center">No participants registered in the database.</p>
+            {% endif %}
+        </div>
+
+        <!-- Tab List 2: All Organizations -->
+        <div x-show="activeTab === 'orgs'" class="overflow-x-auto">
+            {% if all_orgs %}
+                <table class="min-w-full divide-y divide-slate-850 text-left">
+                    <thead>
+                        <tr class="text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+                            <th class="pb-3 pr-4">Organization</th>
+                            <th class="pb-3 px-4">Description</th>
+                            <th class="pb-3 px-4">Status</th>
+                            <th class="pb-3 px-4">Designs Created</th>
+                            <th class="pb-3 pl-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-850/60 text-sm text-slate-300">
+                        {% for org in all_orgs %}
+                            <tr x-show="!searchQuery || '{{ org.username|lower }}'.includes(searchQuery.toLowerCase()) || '{{ org.org_name|lower }}'.includes(searchQuery.toLowerCase()) || '{{ org.email|lower }}'.includes(searchQuery.toLowerCase())" 
+                                class="hover:bg-slate-950/20 transition duration-150">
+                                <td class="py-3.5 pr-4">
+                                    <div class="font-bold text-white truncate">{{ org.display_name }}</div>
+                                    <div class="text-[10px] text-slate-500">@{{ org.username }} • {{ org.email }}</div>
+                                </td>
+                                <td class="py-3.5 px-4 text-xs text-slate-400 max-w-xs truncate leading-relaxed">
+                                    {{ org.org_description|default:"-" }}
+                                </td>
+                                <td class="py-3.5 px-4 text-xs">
+                                    {% if org.is_approved_org %}
+                                        <span class="text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full">Approved</span>
+                                    {% else %}
+                                        <span class="text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded-full">Pending</span>
+                                    {% endif %}
+                                </td>
+                                <td class="py-3.5 px-4 font-bold text-purple-400 text-xs">
+                                    {{ org.created_count }} design{{ org.created_count|pluralize }}
+                                </td>
+                                <td class="py-3.5 pl-4 text-right align-middle whitespace-nowrap">
+                                    {% if not org.is_approved_org %}
+                                        <button hx-post="{% url 'approve_org' org.id %}" 
+                                                hx-target="closest tr" 
+                                                hx-swap="outerHTML"
+                                                class="text-xs font-bold text-emerald-400 hover:text-emerald-350 hover:underline transition mr-3">
+                                            Approve Org
+                                        </button>
+                                    {% endif %}
+                                    <button hx-post="{% url 'admin_delete_user' org.id %}" 
+                                            hx-confirm="Are you sure you want to permanently delete organization account '@{{ org.username }}'?"
+                                            hx-target="closest tr" 
+                                            hx-swap="outerHTML"
+                                            class="text-xs font-bold text-rose-400 hover:text-rose-350 hover:underline transition">
+                                        Delete Org
+                                    </button>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="text-sm text-slate-500 py-6 text-center">No organizations registered in the database.</p>
+            {% endif %}
+        </div>
+
+        <!-- Tab List 3: All Badges -->
+        <div x-show="activeTab === 'badges'" class="overflow-x-auto">
+            {% if all_badges %}
+                <table class="min-w-full divide-y divide-slate-850 text-left">
+                    <thead>
+                        <tr class="text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+                            <th class="pb-3 pr-4">Badge Detail</th>
+                            <th class="pb-3 px-4">Description</th>
+                            <th class="pb-3 px-4">Created By</th>
+                            <th class="pb-3 px-4">Status</th>
+                            <th class="pb-3 pl-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-850/60 text-sm text-slate-300">
+                        {% for badge in all_badges %}
+                            <tr x-show="!searchQuery || '{{ badge.title|lower }}'.includes(searchQuery.toLowerCase()) || '{{ badge.created_by.display_name|lower }}'.includes(searchQuery.toLowerCase())" 
+                                class="hover:bg-slate-950/20 transition duration-150">
+                                <td class="py-3.5 pr-4 flex items-center gap-3">
+                                    <div class="h-9 w-9 bg-slate-950 rounded-xl border border-slate-850 p-1.5 flex items-center justify-center overflow-hidden flex-shrink-0">
+                                        {% if badge.image %}
+                                            <img src="{{ badge.image.url }}" alt="" class="h-full w-full object-contain">
+                                        {% else %}
+                                            🏆
+                                        {% endif %}
+                                    </div>
+                                    <div class="font-bold text-white truncate max-w-[120px]">{{ badge.title }}</div>
+                                </td>
+                                <td class="py-3.5 px-4 text-xs text-slate-400 max-w-xs truncate leading-relaxed">
+                                    {{ badge.description }}
+                                </td>
+                                <td class="py-3.5 px-4 font-semibold text-slate-350 truncate max-w-[120px] text-slate-400">
+                                    {{ badge.created_by.display_name }}
+                                </td>
+                                <td class="py-3.5 px-4 text-xs">
+                                    {% if badge.is_approved %}
+                                        <span class="text-[10px] font-bold bg-emerald-500/10 text-emerald-450 border border-emerald-500/20 px-2 py-0.5 rounded-full text-emerald-400">Approved</span>
+                                    {% else %}
+                                        <span class="text-[10px] font-bold bg-amber-500/10 text-amber-450 border border-amber-500/20 px-2 py-0.5 rounded-full text-amber-400">Pending</span>
+                                    {% endif %}
+                                </td>
+                                <td class="py-3.5 pl-4 text-right align-middle whitespace-nowrap">
+                                    {% if not badge.is_approved %}
+                                        <button hx-post="{% url 'approve_badge' badge.id %}" 
+                                                hx-target="closest tr" 
+                                                hx-swap="outerHTML"
+                                                class="text-xs font-bold text-emerald-400 hover:text-emerald-350 hover:underline transition mr-3">
+                                            Approve
+                                        </button>
+                                    {% endif %}
+                                    <button hx-post="{% url 'admin_delete_badge' badge.id %}" 
+                                            hx-confirm="Are you sure you want to permanently delete the badge template '{{ badge.title }}'?"
+                                            hx-target="closest tr" 
+                                            hx-swap="outerHTML"
+                                            class="text-xs font-bold text-rose-400 hover:text-rose-350 hover:underline transition">
+                                        Delete
+                                    </button>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="text-sm text-slate-500 py-6 text-center">No badge templates created yet.</p>
+            {% endif %}
+        </div>
+
     </div>
 
     <!-- Approvals Layout -->
@@ -47,10 +273,10 @@
         <!-- 1. Pending Organizations -->
         <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl overflow-hidden">
             <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
-                🏢 Organization Approvals
+                🏢 Pending Organizations
                 {% if pending_orgs %}
-                    <span class="text-xs bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-2.5 py-0.5 rounded-full font-bold">
-                        {{ pending_orgs.count }} Pending
+                    <span class="text-xs bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-2.5 py-0.5 rounded-full font-bold animate-pulse">
+                        {{ pending_orgs.count }}
                     </span>
                 {% endif %}
             </h2>
@@ -72,14 +298,14 @@
                                         <div class="font-bold text-white">{{ org.org_name }}</div>
                                         <div class="text-xs text-slate-500">@{{ org.username }}</div>
                                     </td>
-                                    <td class="py-4 px-4 text-slate-450 truncate">
+                                    <td class="py-4 px-4 text-slate-450 truncate text-slate-400">
                                         {{ org.email }}
                                     </td>
                                     <td class="py-4 pl-4 text-right">
                                         <button hx-post="{% url 'approve_org' org.id %}" 
                                                 hx-target="closest tr" 
                                                 hx-swap="outerHTML"
-                                                class="bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 hover:border-indigo-500 font-bold px-3 py-1.5 rounded-xl text-xs transition">
+                                                class="bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 hover:border-indigo-500 font-bold px-3 py-1.5 rounded-xl text-xs transition shadow-lg shadow-indigo-650/5">
                                             Approve
                                         </button>
                                     </td>
@@ -98,10 +324,10 @@
         <!-- 2. Pending Badge Proposals -->
         <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl overflow-hidden">
             <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
-                🎨 Badge Proposal Requests
+                🎨 Pending Badge Designs
                 {% if pending_badges %}
-                    <span class="text-xs bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2.5 py-0.5 rounded-full font-bold">
-                        {{ pending_badges.count }} Pending
+                    <span class="text-xs bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2.5 py-0.5 rounded-full font-bold animate-pulse">
+                        {{ pending_badges.count }}
                     </span>
                 {% endif %}
             </h2>
@@ -120,7 +346,7 @@
                             {% for badge in pending_badges %}
                                 <tr class="hover:bg-slate-950/20 transition duration-150">
                                     <td class="py-4 pr-4 flex items-center gap-3">
-                                        <div class="h-10 w-10 bg-slate-950 rounded-xl border border-slate-850 p-1 flex items-center justify-center overflow-hidden flex-shrink-0">
+                                        <div class="h-10 w-10 bg-slate-950 rounded-xl border border-slate-850 p-1.5 flex items-center justify-center overflow-hidden flex-shrink-0">
                                             {% if badge.image %}
                                                 <img src="{{ badge.image.url }}" alt="{{ badge.title }}" class="h-full w-full object-contain">
                                             {% else %}
@@ -132,14 +358,14 @@
                                             <div class="text-[10px] text-slate-500 truncate">{{ badge.description }}</div>
                                         </div>
                                     </td>
-                                    <td class="py-4 px-4 font-semibold text-slate-300">
+                                    <td class="py-4 px-4 font-semibold text-slate-350 text-slate-400">
                                         {{ badge.created_by.display_name }}
                                     </td>
                                     <td class="py-4 pl-4 text-right">
                                         <button hx-post="{% url 'approve_badge' badge.id %}" 
                                                 hx-target="closest tr" 
                                                 hx-swap="outerHTML"
-                                                class="bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/30 hover:border-amber-500 font-bold px-3 py-1.5 rounded-xl text-xs transition">
+                                                class="bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/30 hover:border-amber-500 font-bold px-3 py-1.5 rounded-xl text-xs transition shadow-lg shadow-amber-650/5">
                                             Approve
                                         </button>
                                     </td>

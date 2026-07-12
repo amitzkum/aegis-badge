@@ -20,6 +20,8 @@ urlpatterns = [
     path('admin/approve-org/<int:user_id>/', views.approve_org, name='approve_org'),
     path('admin/approve-badge/<int:badge_id>/', views.approve_badge, name='approve_badge'),
     path('admin/stats/', views.admin_stats_fragment, name='admin_stats'),
+    path('admin/delete-user/<int:user_id>/', views.admin_delete_user, name='admin_delete_user'),
+    path('admin/delete-badge/<int:badge_id>/', views.admin_delete_badge, name='admin_delete_badge'),
     
     path('assignment/<int:assignment_id>/like/', views.toggle_like, name='toggle_like'),
     path('badge/<int:badge_id>/', views.badge_detail, name='badge_detail'),

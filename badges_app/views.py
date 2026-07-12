@@ -305,13 +305,19 @@ def org_dashboard(request):
 @login_required
 def admin_dashboard(request):
     """
-    Dashboard for superusers to approve badge creations and organization signups.
+    Dashboard for superusers to approve badge creations and organization signups,
+    and manage all registered users and badges.
     """
     if not request.user.is_superuser:
         return HttpResponseForbidden("Access Denied: Superusers only.")
         
     pending_orgs = User.objects.filter(is_org=True, is_approved_org=False)
     pending_badges = Badge.objects.filter(is_approved=False).select_related('created_by')
+    
+    # Query all records for administration listings
+    all_participants = User.objects.filter(is_org=False).annotate(badge_count=Count('received_badges'))
+    all_orgs = User.objects.filter(is_org=True).annotate(created_count=Count('created_badges'))
+    all_badges = Badge.objects.all().select_related('created_by')
     
     # Statistics
     stats = {
@@ -327,9 +333,13 @@ def admin_dashboard(request):
     context = {
         'pending_orgs': pending_orgs,
         'pending_badges': pending_badges,
+        'all_participants': all_participants,
+        'all_orgs': all_orgs,
+        'all_badges': all_badges,
         'stats': stats,
     }
     return render(request, 'admin_dashboard.html', context)
+
 
 
 # --- HTMX / AJAX Views ---
@@ -480,6 +490,38 @@ def badge_detail(request, badge_id):
         'holder_count': holders.count(),
     }
     return render(request, 'badge_detail.html', context)
+
+
+@login_required
+def admin_delete_user(request, user_id):
+    """
+    Deletes a participant or organization. Accessible only by Superuser.
+    Returns HTMX empty response to remove the row.
+    """
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Unauthorized")
+        
+    user = get_object_or_404(User, id=user_id)
+    if user == request.user:
+        return HttpResponseForbidden("Cannot delete current logged-in administrator.")
+        
+    user.delete()
+    return HttpResponse("", headers={"HX-Trigger": "refreshStats"})
+
+
+@login_required
+def admin_delete_badge(request, badge_id):
+    """
+    Deletes a badge template. Accessible only by Superuser.
+    Returns HTMX empty response.
+    """
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Unauthorized")
+        
+    badge = get_object_or_404(Badge, id=badge_id)
+    badge.delete()
+    return HttpResponse("", headers={"HX-Trigger": "refreshStats"})
+
 
 
 def privacy_policy(request):
