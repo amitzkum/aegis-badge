@@ -1,3 +1,296 @@
-from django.test import TestCase
+import copy
+from django.test import TestCase, Client
+from django.urls import reverse
+from django.db.utils import IntegrityError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.template.context import Context, RequestContext
+from badges_app.models import User, Badge, BadgeAssignment, Like
 
-# Create your tests here.
+# Monkeypatch Django template context copying to support pre-release Python 3.14
+def patch_django_context_copy_for_python314():
+    def custom_copy(self):
+        duplicate = self.__class__.__new__(self.__class__)
+        duplicate.dicts = self.dicts[:]
+        if hasattr(self, 'request'):
+            duplicate.request = self.request
+        if hasattr(self, 'template_processors'):
+            duplicate.template_processors = self.template_processors
+        return duplicate
+    
+    Context.__copy__ = custom_copy
+    RequestContext.__copy__ = custom_copy
+
+patch_django_context_copy_for_python314()
+
+
+class ModelTests(TestCase):
+    def setUp(self):
+        # Create a sample participant
+        self.participant = User.objects.create_user(
+            username='test_participant',
+            password='password123',
+            email='part@test.com',
+            is_org=False
+        )
+        # Create a sample organization (approved)
+        self.org = User.objects.create_user(
+            username='test_org',
+            password='password123',
+            email='org@test.com',
+            is_org=True,
+            is_approved_org=True,
+            org_name='Test Org'
+        )
+
+    def test_user_creation(self):
+        self.assertEqual(self.participant.username, 'test_participant')
+        self.assertFalse(self.participant.is_org)
+        self.assertEqual(self.org.org_name, 'Test Org')
+        self.assertTrue(self.org.is_org)
+        self.assertTrue(self.org.is_approved_org)
+        self.assertEqual(str(self.participant), 'test_participant')
+        self.assertEqual(str(self.org), 'Test Org')
+
+    def test_badge_creation(self):
+        badge = Badge.objects.create(
+            title='Test Badge',
+            description='Test Badge Description',
+            image='badges/test.png',
+            created_by=self.org,
+            is_approved=False
+        )
+        self.assertEqual(badge.title, 'Test Badge')
+        self.assertFalse(badge.is_approved)
+        self.assertEqual(str(badge), 'Test Badge')
+
+    def test_badge_assignment_uniqueness(self):
+        badge = Badge.objects.create(
+            title='Test Badge',
+            description='Test',
+            image='badges/test.png',
+            created_by=self.org,
+            is_approved=True
+        )
+        assignment = BadgeAssignment.objects.create(
+            badge=badge,
+            recipient=self.participant,
+            assigned_by=self.org
+        )
+        self.assertEqual(str(assignment), 'Test Badge -> test_participant')
+
+        with self.assertRaises(IntegrityError):
+            BadgeAssignment.objects.create(
+                badge=badge,
+                recipient=self.participant,
+                assigned_by=self.org
+            )
+
+    def test_like_uniqueness(self):
+        badge = Badge.objects.create(
+            title='Test Badge',
+            description='Test',
+            image='badges/test.png',
+            created_by=self.org,
+            is_approved=True
+        )
+        assignment = BadgeAssignment.objects.create(
+            badge=badge,
+            recipient=self.participant,
+            assigned_by=self.org
+        )
+        
+        like = Like.objects.create(user=self.participant, badge_assignment=assignment)
+        self.assertEqual(str(like), f'test_participant liked Test Badge -> test_participant')
+
+        with self.assertRaises(IntegrityError):
+            Like.objects.create(user=self.participant, badge_assignment=assignment)
+
+
+class ViewTests(TestCase):
+    def setUp(self):
+        self.client = Client()
+        
+        # Superuser
+        self.admin = User.objects.create_superuser(
+            username='admin_user',
+            password='adminpassword',
+            email='admin@test.com'
+        )
+        
+        # Approved Org
+        self.org_approved = User.objects.create_user(
+            username='org_approved',
+            password='password123',
+            is_org=True,
+            is_approved_org=True,
+            org_name='Approved Org'
+        )
+        
+        # Unapproved Org
+        self.org_pending = User.objects.create_user(
+            username='org_pending',
+            password='password123',
+            is_org=True,
+            is_approved_org=False,
+            org_name='Pending Org'
+        )
+        
+        # Participant
+        self.participant = User.objects.create_user(
+            username='participant_user',
+            password='password123',
+            is_org=False
+        )
+
+        self.badge = Badge.objects.create(
+            title='Python Certified',
+            description='Expert Python',
+            image='badges/py.png',
+            created_by=self.org_approved,
+            is_approved=True
+        )
+
+    def test_public_pages_accessible(self):
+        response = self.client.get(reverse('home'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'home.html')
+
+        response = self.client.get(reverse('explore'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'explore.html')
+
+        response = self.client.get(reverse('profile', kwargs={'username': 'participant_user'}))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'profile.html')
+
+    def test_badge_detail_page(self):
+        response = self.client.get(reverse('badge_detail', kwargs={'badge_id': self.badge.id}))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'badge_detail.html')
+        self.assertContains(response, 'Python Certified')
+
+        unapproved_badge = Badge.objects.create(
+            title='Pending Badge',
+            description='Awaiting admin review',
+            image='badges/pending.png',
+            created_by=self.org_approved,
+            is_approved=False
+        )
+        response = self.client.get(reverse('badge_detail', kwargs={'badge_id': unapproved_badge.id}))
+        self.assertEqual(response.status_code, 404)
+
+    def test_org_dashboard_permission_checks(self):
+        dashboard_url = reverse('org_dashboard')
+        
+        # 1. Unauthenticated should redirect (302) to login because of @login_required decorator
+        response = self.client.get(dashboard_url)
+        self.assertEqual(response.status_code, 302)
+        
+        # 2. Regular participant should get 403 (Forbidden)
+        self.client.login(username='participant_user', password='password123')
+        response = self.client.get(dashboard_url)
+        self.assertEqual(response.status_code, 403)
+        self.client.logout()
+
+        # 3. Unapproved organization should get 403 (Forbidden)
+        self.client.login(username='org_pending', password='password123')
+        response = self.client.get(dashboard_url)
+        self.assertEqual(response.status_code, 403)
+        self.client.logout()
+
+        # 4. Approved organization should successfully access dashboard
+        self.client.login(username='org_approved', password='password123')
+        response = self.client.get(dashboard_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'org_dashboard.html')
+
+    def test_admin_dashboard_permission_checks(self):
+        admin_url = reverse('admin_dashboard')
+        
+        # 1. Unauthenticated should redirect (302) to login due to @login_required decorator
+        response = self.client.get(admin_url)
+        self.assertEqual(response.status_code, 302)
+
+        # 2. Regular user gets 403
+        self.client.login(username='participant_user', password='password123')
+        response = self.client.get(admin_url)
+        self.assertEqual(response.status_code, 403)
+        self.client.logout()
+
+        # 3. Superuser successfully accesses it
+        self.client.login(username='admin_user', password='adminpassword')
+        response = self.client.get(admin_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'admin_dashboard.html')
+
+    def test_htmx_badge_liking(self):
+        assignment = BadgeAssignment.objects.create(
+            badge=self.badge,
+            recipient=self.participant,
+            assigned_by=self.org_approved
+        )
+        like_url = reverse('toggle_like', kwargs={'assignment_id': assignment.id})
+        
+        self.client.login(username='participant_user', password='password123')
+        response = self.client.post(like_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '1</span>')
+        self.assertTrue(Like.objects.filter(user=self.participant, badge_assignment=assignment).exists())
+
+        response = self.client.post(like_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '0</span>')
+        self.assertFalse(Like.objects.filter(user=self.participant, badge_assignment=assignment).exists())
+
+    def test_htmx_admin_approval(self):
+        self.client.login(username='admin_user', password='adminpassword')
+        
+        approve_org_url = reverse('approve_org', kwargs={'user_id': self.org_pending.id})
+        response = self.client.post(approve_org_url)
+        self.assertEqual(response.status_code, 200)
+        self.org_pending.refresh_from_db()
+        self.assertTrue(self.org_pending.is_approved_org)
+        
+        pending_badge = Badge.objects.create(
+            title='Pending Python',
+            description='Description',
+            image='badges/pending.png',
+            created_by=self.org_approved,
+            is_approved=False
+        )
+        approve_badge_url = reverse('approve_badge', kwargs={'badge_id': pending_badge.id})
+        response = self.client.post(approve_badge_url)
+        self.assertEqual(response.status_code, 200)
+        pending_badge.refresh_from_db()
+        self.assertTrue(pending_badge.is_approved)
+
+    def test_htmx_badge_revocation(self):
+        assignment = BadgeAssignment.objects.create(
+            badge=self.badge,
+            recipient=self.participant,
+            assigned_by=self.org_approved
+        )
+        revoke_url = reverse('revoke_badge', kwargs={'assignment_id': assignment.id})
+
+        self.client.login(username='participant_user', password='password123')
+        response = self.client.post(revoke_url)
+        self.assertEqual(response.status_code, 403)
+        self.client.logout()
+
+        self.client.login(username='org_approved', password='password123')
+        response = self.client.post(revoke_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(BadgeAssignment.objects.filter(id=assignment.id).exists())
+
+    def test_htmx_admin_deletions(self):
+        self.client.login(username='admin_user', password='adminpassword')
+        
+        delete_user_url = reverse('admin_delete_user', kwargs={'user_id': self.participant.id})
+        response = self.client.post(delete_user_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(id=self.participant.id).exists())
+
+        delete_badge_url = reverse('admin_delete_badge', kwargs={'badge_id': self.badge.id})
+        response = self.client.post(delete_badge_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Badge.objects.filter(id=self.badge.id).exists())
