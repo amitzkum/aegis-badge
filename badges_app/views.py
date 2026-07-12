@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.db.models import Count, Q
 from django.contrib import messages
 
-from .models import User, Badge, BadgeAssignment, Like
+from .models import User, Badge, BadgeAssignment, Like, Notification, Follow
 from .forms import (
     UserSignUpForm, 
     OrgSignUpForm, 
@@ -169,6 +169,109 @@ def logout_view(request):
     return redirect('login')
 
 
+def get_tier_styles(count):
+    """
+    Returns border/glow class styles and a level title based on badge allotment count.
+    Supports 16 distinct tiers.
+    """
+    if count == 1:
+        return {
+            'card': 'border-slate-800 bg-slate-900/50',
+            'badge': 'bg-slate-850/80 text-slate-400 border border-slate-800',
+            'name': 'Tier 1: Apprentice'
+        }
+    elif count == 2:
+        return {
+            'card': 'border-red-500/40 bg-slate-900/60 shadow-lg shadow-red-500/5',
+            'badge': 'bg-red-500/10 text-red-400 border border-red-500/20',
+            'name': 'Tier 2: Bronze'
+        }
+    elif count == 3:
+        return {
+            'card': 'border-emerald-500/40 bg-slate-900/60 shadow-lg shadow-emerald-500/5',
+            'badge': 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20',
+            'name': 'Tier 3: Emerald'
+        }
+    elif count == 4:
+        return {
+            'card': 'border-blue-500/40 bg-slate-900/60 shadow-lg shadow-blue-500/5',
+            'badge': 'bg-blue-500/10 text-blue-400 border border-blue-500/20',
+            'name': 'Tier 4: Cobalt'
+        }
+    elif count == 5:
+        return {
+            'card': 'border-purple-500/40 bg-slate-900/60 shadow-lg shadow-purple-500/5',
+            'badge': 'bg-purple-500/10 text-purple-400 border border-purple-500/20',
+            'name': 'Tier 5: Amethyst'
+        }
+    elif count == 6:
+        return {
+            'card': 'border-yellow-500/40 bg-slate-900/60 shadow-lg shadow-yellow-500/5',
+            'badge': 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/20',
+            'name': 'Tier 6: Gold'
+        }
+    elif count == 7:
+        return {
+            'card': 'border-orange-500/40 bg-slate-900/60 shadow-lg shadow-orange-500/5',
+            'badge': 'bg-orange-500/10 text-orange-400 border border-orange-500/20',
+            'name': 'Tier 7: Amber'
+        }
+    elif count == 8:
+        return {
+            'card': 'border-pink-500/40 bg-slate-900/60 shadow-lg shadow-pink-500/5',
+            'badge': 'bg-pink-500/10 text-pink-400 border border-pink-500/20',
+            'name': 'Tier 8: Rose'
+        }
+    elif count == 9:
+        return {
+            'card': 'border-cyan-500/40 bg-slate-900/60 shadow-lg shadow-cyan-500/5',
+            'badge': 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20',
+            'name': 'Tier 9: Cyan'
+        }
+    elif count == 10:
+        return {
+            'card': 'border-teal-500/40 bg-slate-900/60 shadow-lg shadow-teal-500/5',
+            'badge': 'bg-teal-500/10 text-teal-400 border border-teal-500/20',
+            'name': 'Tier 10: Teal'
+        }
+    elif count == 11:
+        return {
+            'card': 'border-indigo-500/40 bg-slate-900/60 shadow-lg shadow-indigo-500/5',
+            'badge': 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20',
+            'name': 'Tier 11: Electric'
+        }
+    elif count == 12:
+        return {
+            'card': 'border-rose-500/40 bg-slate-900/60 shadow-lg shadow-rose-500/5',
+            'badge': 'bg-rose-500/10 text-rose-400 border border-rose-500/20',
+            'name': 'Tier 12: Ruby'
+        }
+    elif count == 13:
+        return {
+            'card': 'border-violet-500/40 bg-slate-900/60 shadow-lg shadow-violet-500/5',
+            'badge': 'bg-violet-500/10 text-violet-400 border border-violet-500/20',
+            'name': 'Tier 13: Violet'
+        }
+    elif count == 14:
+        return {
+            'card': 'border-lime-500/40 bg-slate-900/60 shadow-lg shadow-lime-500/5',
+            'badge': 'bg-lime-500/10 text-lime-400 border border-lime-500/20',
+            'name': 'Tier 14: Lime'
+        }
+    elif count == 15:
+        return {
+            'card': 'border-fuchsia-500/40 bg-slate-900/60 shadow-lg shadow-fuchsia-500/5',
+            'badge': 'bg-fuchsia-500/10 text-fuchsia-400 border border-fuchsia-500/20',
+            'name': 'Tier 15: Obsidian'
+        }
+    else:
+        return {
+            'card': 'bg-slate-900/70 border animate-rainbow',
+            'badge': 'bg-gradient-to-r from-red-500 via-green-500 to-blue-500 text-white border-0',
+            'name': 'Tier 16: Chromatic Master'
+        }
+
+
 def profile_view(request, username):
     """
     Shows a user/org profile. Lists user's badges with like counts.
@@ -177,6 +280,10 @@ def profile_view(request, username):
     profile_user = get_object_or_404(User, username=username)
     is_owner = (request.user == profile_user)
     
+    is_following = False
+    if request.user.is_authenticated and not is_owner:
+        is_following = Follow.objects.filter(follower=request.user, followed=profile_user).exists()
+    
     # If the profile is an organization
     if profile_user.is_org:
         badges_created = Badge.objects.filter(created_by=profile_user, is_approved=True)
@@ -184,23 +291,54 @@ def profile_view(request, username):
             'profile_user': profile_user,
             'is_owner': is_owner,
             'badges_created': badges_created,
+            'is_following': is_following,
         }
         return render(request, 'profile_org.html', context)
         
     # If the profile is a participant user
-    assignments = BadgeAssignment.objects.filter(recipient=profile_user).select_related('badge', 'assigned_by').annotate(like_count=Count('likes'))
+    raw_assignments = BadgeAssignment.objects.filter(recipient=profile_user).select_related('badge', 'assigned_by')
     
-    # Check which assignments are liked by the current user
-    liked_assignments_ids = set()
-    if request.user.is_authenticated:
-        liked_assignments_ids = set(
-            Like.objects.filter(user=request.user, badge_assignment__recipient=profile_user)
-            .values_list('badge_assignment_id', flat=True)
-        )
+    # Group by badge in Python
+    grouped = {}
+    for a in raw_assignments:
+        badge_id = a.badge_id
+        if badge_id not in grouped:
+            grouped[badge_id] = {
+                'badge': a.badge,
+                'count': 0,
+                'assigned_by_list': [],
+                'assigned_at_latest': a.assigned_at,
+                'all_assignment_ids': [],
+                'like_count': 0,
+                'is_liked_by_viewer': False,
+                'primary_assignment_id': a.id
+            }
+        
+        g = grouped[badge_id]
+        g['count'] += 1
+        display_name = a.assigned_by.display_name
+        if display_name not in g['assigned_by_list']:
+            g['assigned_by_list'].append(display_name)
+        if a.assigned_at > g['assigned_at_latest']:
+            g['assigned_at_latest'] = a.assigned_at
+        g['all_assignment_ids'].append(a.id)
 
-    # Attach 'is_liked_by_viewer' dynamic property to each assignment
-    for a in assignments:
-        a.is_liked_by_viewer = a.id in liked_assignments_ids
+    # Calculate likes and styles
+    achievements = []
+    for badge_id, g in grouped.items():
+        g['like_count'] = Like.objects.filter(badge_assignment_id__in=g['all_assignment_ids']).count()
+        if request.user.is_authenticated:
+            g['is_liked_by_viewer'] = Like.objects.filter(user=request.user, badge_assignment_id__in=g['all_assignment_ids']).exists()
+        
+        # Inject styling dictionary based on count
+        styles = get_tier_styles(g['count'])
+        g['card_class'] = styles['card']
+        g['badge_class'] = styles['badge']
+        g['tier_name'] = styles['name']
+        achievements.append(g)
+
+    # Sort achievements: highest count first, then latest assigned
+    achievements.sort(key=lambda x: (x['count'], x['assigned_at_latest']), reverse=True)
 
     # Forms for profile updates
     edit_form = None
@@ -217,8 +355,9 @@ def profile_view(request, username):
     context = {
         'profile_user': profile_user,
         'is_owner': is_owner,
-        'assignments': assignments,
+        'assignments': achievements,  # Map achievements array to assignments key to preserve HTML loop
         'edit_form': edit_form,
+        'is_following': is_following,
     }
     return render(request, 'profile.html', context)
 
@@ -292,26 +431,51 @@ def org_dashboard(request):
                 assignment = assign_form.save(commit=False)
                 assignment.assigned_by = org
                 
-                # Check for duplicate assignment
-                if BadgeAssignment.objects.filter(badge=assignment.badge, recipient=assignment.recipient).exists():
-                    messages.error(request, "This participant already has this badge.")
-                else:
-                    assignment.save()
-                    messages.success(
-                        request, 
-                        f"Badge '{assignment.badge.title}' successfully allotted to {assignment.recipient.username}."
-                    )
+                assignment.save()
+                # Trigger notification to recipient
+                Notification.objects.create(
+                    user=assignment.recipient,
+                    text=f"Organization '{org.display_name}' allotted the badge '{assignment.badge.title}' to you!",
+                    link=reverse('badge_detail', args=[assignment.badge.id]),
+                    notification_type='badge_allotment'
+                )
+                messages.success(
+                    request, 
+                    f"Badge '{assignment.badge.title}' successfully allotted to {assignment.recipient.username}."
+                )
                 return redirect('org_dashboard')
     
     # Active allotments by this organization
-    allotments = BadgeAssignment.objects.filter(assigned_by=org).select_related('badge', 'recipient')
+    raw_allotments = BadgeAssignment.objects.filter(assigned_by=org).select_related('badge', 'recipient')
+    
+    # Group by (recipient_id, badge_id) to show count and avoid duplicates
+    grouped_allotments = {}
+    for a in raw_allotments:
+        key = (a.recipient_id, a.badge_id)
+        if key not in grouped_allotments:
+            grouped_allotments[key] = {
+                'recipient': a.recipient,
+                'badge': a.badge,
+                'count': 0,
+                'assigned_at_latest': a.assigned_at,
+                'primary_assignment_id': a.id,
+            }
+        g = grouped_allotments[key]
+        g['count'] += 1
+        if a.assigned_at > g['assigned_at_latest']:
+            g['assigned_at_latest'] = a.assigned_at
+            g['primary_assignment_id'] = a.id
+
+    allotments_list = list(grouped_allotments.values())
+    allotments_list.sort(key=lambda x: x['assigned_at_latest'], reverse=True)
+    
     # Badges created by this organization
-    created_badges = Badge.objects.filter(created_by=org)
+    created_badges = Badge.objects.filter(created_by=org).annotate(allotment_count=Count('assignments'))
     
     context = {
         'badge_form': badge_form,
         'assign_form': assign_form,
-        'allotments': allotments,
+        'allotments': allotments_list,
         'created_badges': created_badges,
     }
     return render(request, 'org_dashboard.html', context)
@@ -366,6 +530,10 @@ def toggle_like(request, assignment_id):
     Returns a small HTML fragment for HTMX swap.
     """
     assignment = get_object_or_404(BadgeAssignment, id=assignment_id)
+    
+    if request.user == assignment.recipient:
+        return HttpResponseForbidden("You cannot like your own badge achievements.")
+        
     like_obj = Like.objects.filter(user=request.user, badge_assignment=assignment)
     
     if like_obj.exists():
@@ -374,8 +542,19 @@ def toggle_like(request, assignment_id):
     else:
         Like.objects.create(user=request.user, badge_assignment=assignment)
         liked = True
+        Notification.objects.create(
+            user=assignment.recipient,
+            text=f"User @{request.user.username} liked your achievement: '{assignment.badge.title}'!",
+            link=reverse('profile', args=[assignment.recipient.username]),
+            notification_type='like'
+        )
         
-    like_count = assignment.likes.count()
+    # Aggregate likes of all assignments of the same badge for this recipient
+    all_related_assignments = BadgeAssignment.objects.filter(
+        badge=assignment.badge,
+        recipient=assignment.recipient
+    )
+    like_count = Like.objects.filter(badge_assignment__in=all_related_assignments).count()
     
     # Return HTML fragment for HTMX
     # Heart design (SVG)
@@ -438,8 +617,8 @@ def approve_badge(request, badge_id):
 @login_required
 def revoke_badge(request, assignment_id):
     """
-    Revokes a badge assignment. Accessible only by the issuing organization.
-    Returns HTMX response to delete row.
+    Revokes all assignments of a badge for a participant by the issuing organization.
+    Returns HTMX response to delete the row.
     """
     assignment = get_object_or_404(BadgeAssignment, id=assignment_id)
     
@@ -447,8 +626,14 @@ def revoke_badge(request, assignment_id):
     if request.user != assignment.assigned_by:
         return HttpResponseForbidden("Access Denied")
         
-    assignment.delete()
-    return HttpResponse("")  # Empty response deletes the row from table
+    BadgeAssignment.objects.filter(
+        badge=assignment.badge,
+        recipient=assignment.recipient,
+        assigned_by=request.user
+    ).delete()
+    
+    return HttpResponse("")  # Empty response deletes the row from the table
+
 
 
 def admin_stats_fragment(request):
@@ -536,6 +721,98 @@ def admin_delete_badge(request, badge_id):
     badge = get_object_or_404(Badge, id=badge_id)
     badge.delete()
     return HttpResponse("", headers={"HX-Trigger": "refreshStats"})
+
+
+
+@login_required
+def notification_bell(request):
+    """
+    Renders the notification bell component (HTMX fragment).
+    """
+    device = request.GET.get('device', 'desktop')
+    container_id = 'notification-bell-container-mobile' if device == 'mobile' else 'notification-bell-container'
+    
+    unread_notifications = request.user.notifications.filter(is_dismissed=False).order_by('-created_at')
+    unread_count = unread_notifications.filter(is_read=False).count()
+    context = {
+        'notifications': unread_notifications[:10],
+        'unread_count': unread_count,
+        'container_id': container_id,
+        'device': device,
+    }
+    return render(request, 'partials/notification_bell.html', context)
+
+
+@login_required
+def dismiss_notification(request, notification_id):
+    """
+    Dismisses (hides but keeps in DB) a notification.
+    Returns HTTP 200 with HX-Trigger header to refresh count.
+    """
+    notification = get_object_or_404(Notification, id=notification_id, user=request.user)
+    notification.is_dismissed = True
+    notification.is_read = True
+    notification.save()
+    return HttpResponse("", headers={"HX-Trigger": "refreshNotifications"})
+
+
+@login_required
+def mark_all_read(request):
+    """
+    Marks all notifications for this user as read.
+    Returns HTTP 200 with HX-Trigger header.
+    """
+    request.user.notifications.filter(is_dismissed=False, is_read=False).update(is_read=True)
+    return HttpResponse("", headers={"HX-Trigger": "refreshNotifications"})
+
+
+
+@login_required
+def toggle_follow(request, username):
+    """
+    Toggles follow status for a user or organization.
+    Returns HTMX HTML button fragment.
+    """
+    target_user = get_object_or_404(User, username=username)
+    if target_user == request.user:
+        return HttpResponseForbidden("You cannot follow yourself.")
+        
+    follow_qs = Follow.objects.filter(follower=request.user, followed=target_user)
+    if follow_qs.exists():
+        follow_qs.delete()
+        following = False
+    else:
+        Follow.objects.create(follower=request.user, followed=target_user)
+        following = True
+        
+        # Trigger notification to target_user
+        Notification.objects.create(
+            user=target_user,
+            text=f"User @{request.user.username} started following you!",
+            link=reverse('profile', args=[request.user.username]),
+            notification_type='follow'
+        )
+        
+    # Return HTML button fragment
+    if following:
+        button_html = f"""
+        <button hx-post="/user/{username}/toggle-follow/" 
+                hx-swap="outerHTML" 
+                hx-headers='{{"X-CSRFToken": "{request.META.get('CSRF_COOKIE', '')}"}}'
+                class="flex-1 md:flex-none bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-5 py-2.5 rounded-xl text-sm font-semibold transition text-center focus:outline-none">
+            Following
+        </button>
+        """
+    else:
+        button_html = f"""
+        <button hx-post="/user/{username}/toggle-follow/" 
+                hx-swap="outerHTML" 
+                hx-headers='{{"X-CSRFToken": "{request.META.get('CSRF_COOKIE', '')}"}}'
+                class="flex-1 md:flex-none bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition text-center shadow-lg shadow-indigo-500/10 focus:outline-none">
+            Follow
+        </button>
+        """
+    return HttpResponse(button_html)
 
 
 

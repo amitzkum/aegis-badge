@@ -106,6 +106,17 @@
         ::-webkit-scrollbar-thumb:hover {
             background: #27272a;
         }
+        /* Rainbow animated borders for Tier 16+ badges */
+        @keyframes rainbow {
+            0% { border-color: #ef4444; box-shadow: 0 0 12px rgba(239, 68, 68, 0.25); }
+            33% { border-color: #10b981; box-shadow: 0 0 12px rgba(16, 185, 129, 0.25); }
+            66% { border-color: #3b82f6; box-shadow: 0 0 12px rgba(59, 130, 246, 0.25); }
+            100% { border-color: #ef4444; box-shadow: 0 0 12px rgba(239, 68, 68, 0.25); }
+        }
+        .animate-rainbow {
+            animation: rainbow 6s linear infinite;
+            border-width: 1px;
+        }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-rose-600 selection:text-white" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
@@ -143,6 +154,15 @@
                             </a>
                         {% endif %}
                         
+                        <!-- Notification Bell Wrapper (Preserves Dropdown Open state) -->
+                        <div x-data="{ dropdownOpen: false }" class="relative">
+                            <div id="notification-bell-container" 
+                                 hx-get="{% url 'notification_bell' %}" 
+                                 hx-trigger="load, refreshNotifications from:body" 
+                                 hx-swap="outerHTML">
+                            </div>
+                        </div>
+                        
                         <!-- Profile link -->
                         <a href="{% url 'profile' username=user.username %}" class="text-sm font-medium text-slate-300 hover:text-white transition">My Profile</a>
                         
@@ -154,8 +174,16 @@
                     {% endif %}
                 </div>
 
-                <!-- Mobile Menu Button (Alpine.js controlled) -->
-                <div class="md:hidden" x-data="{ open: false }">
+                <!-- Mobile Menu & Bell Actions (Alpine.js controlled) -->
+                <div class="flex items-center gap-2 md:hidden" x-data="{ open: false, dropdownOpen: false }">
+                    {% if user.is_authenticated %}
+                        <div id="notification-bell-container-mobile" 
+                             hx-get="{% url 'notification_bell' %}?device=mobile" 
+                             hx-trigger="load, refreshNotifications from:body" 
+                             hx-swap="outerHTML">
+                        </div>
+                    {% endif %}
+                    
                     <button @click="open = !open" class="text-slate-400 hover:text-white focus:outline-none p-2 rounded-lg hover:bg-slate-900">
                         <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path x-show="!open" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />

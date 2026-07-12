@@ -4,7 +4,7 @@ from django.urls import reverse
 from django.db.utils import IntegrityError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template.context import Context, RequestContext
-from badges_app.models import User, Badge, BadgeAssignment, Like
+from badges_app.models import User, Badge, BadgeAssignment, Like, Follow
 
 # Monkeypatch Django template context copying to support pre-release Python 3.14
 def patch_django_context_copy_for_python314():
@@ -63,7 +63,7 @@ class ModelTests(TestCase):
         self.assertFalse(badge.is_approved)
         self.assertEqual(str(badge), 'Test Badge')
 
-    def test_badge_assignment_uniqueness(self):
+    def test_badge_assignment_multiples_allowed(self):
         badge = Badge.objects.create(
             title='Test Badge',
             description='Test',
@@ -71,19 +71,17 @@ class ModelTests(TestCase):
             created_by=self.org,
             is_approved=True
         )
-        assignment = BadgeAssignment.objects.create(
+        assignment1 = BadgeAssignment.objects.create(
             badge=badge,
             recipient=self.participant,
             assigned_by=self.org
         )
-        self.assertEqual(str(assignment), 'Test Badge -> test_participant')
-
-        with self.assertRaises(IntegrityError):
-            BadgeAssignment.objects.create(
-                badge=badge,
-                recipient=self.participant,
-                assigned_by=self.org
-            )
+        assignment2 = BadgeAssignment.objects.create(
+            badge=badge,
+            recipient=self.participant,
+            assigned_by=self.org
+        )
+        self.assertEqual(BadgeAssignment.objects.filter(badge=badge, recipient=self.participant).count(), 2)
 
     def test_like_uniqueness(self):
         badge = Badge.objects.create(
@@ -278,16 +276,25 @@ class ViewTests(TestCase):
         )
         like_url = reverse('toggle_like', kwargs={'assignment_id': assignment.id})
         
+        # 1. Self-liking should return 403 Forbidden
         self.client.login(username='participant_user', password='password123')
+        response = self.client.post(like_url)
+        self.assertEqual(response.status_code, 403)
+        self.client.logout()
+
+        # 2. Liking by another user should succeed (200 OK)
+        self.client.login(username='org_approved', password='password123')
         response = self.client.post(like_url)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '1</span>')
-        self.assertTrue(Like.objects.filter(user=self.participant, badge_assignment=assignment).exists())
+        self.assertTrue(Like.objects.filter(user=self.org_approved, badge_assignment=assignment).exists())
 
+        # 3. Double-liking undoes the like
         response = self.client.post(like_url)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '0</span>')
-        self.assertFalse(Like.objects.filter(user=self.participant, badge_assignment=assignment).exists())
+        self.assertFalse(Like.objects.filter(user=self.org_approved, badge_assignment=assignment).exists())
+        self.client.logout()
 
     def test_htmx_admin_approval(self):
         self.client.login(username='admin_user', password='adminpassword')
@@ -341,3 +348,68 @@ class ViewTests(TestCase):
         response = self.client.post(delete_badge_url)
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Badge.objects.filter(id=self.badge.id).exists())
+
+    def test_notifications_system(self):
+        # 1. Create a notification by awarding a badge
+        self.client.login(username='org_approved', password='password123')
+        allot_url = reverse('org_dashboard')
+        response = self.client.post(allot_url, {
+            'action': 'assign_badge',
+            'recipient': self.participant.id,
+            'badge': self.badge.id,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.client.logout()
+
+        # Verify notification was generated for the participant
+        notification = self.participant.notifications.first()
+        self.assertIsNotNone(notification)
+        self.assertEqual(notification.notification_type, 'badge_allotment')
+        self.assertIn("allotted the badge", notification.text)
+
+        # 2. Get notification bell html as participant
+        self.client.login(username='participant_user', password='password123')
+        bell_url = reverse('notification_bell')
+        response = self.client.get(bell_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "allotted the badge")
+        self.assertContains(response, "to you!")
+
+        # 3. Mark notification as dismissed
+        dismiss_url = reverse('dismiss_notification', kwargs={'notification_id': notification.id})
+        response = self.client.post(dismiss_url)
+        self.assertEqual(response.status_code, 200)
+        notification.refresh_from_db()
+        self.assertTrue(notification.is_dismissed)
+        self.assertTrue(notification.is_read)
+
+    def test_following_system(self):
+        # 1. Login as participant and follow approved org
+        self.client.login(username='participant_user', password='password123')
+        follow_url = reverse('toggle_follow', kwargs={'username': 'org_approved'})
+        
+        response = self.client.post(follow_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Following')
+        self.assertTrue(Follow.objects.filter(follower=self.participant, followed=self.org_approved).exists())
+
+        # Verify notification was generated for org_approved
+        notification = self.org_approved.notifications.first()
+        self.assertIsNotNone(notification)
+        self.assertEqual(notification.notification_type, 'follow')
+        self.assertIn("started following you", notification.text)
+
+        # 2. Unfollow the organization
+        response = self.client.post(follow_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Follow')
+        self.assertFalse(Follow.objects.filter(follower=self.participant, followed=self.org_approved).exists())
+
+        # 3. Prevent self-following (returns 403)
+        self.client.logout()
+        self.client.login(username='participant_user', password='password123')
+        participant_self_follow_url = reverse('toggle_follow', kwargs={'username': 'participant_user'})
+        response = self.client.post(participant_self_follow_url)
+        self.assertEqual(response.status_code, 403)
+
+

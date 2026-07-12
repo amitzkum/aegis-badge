@@ -62,10 +62,6 @@ class BadgeAssignment(models.Model):
     )
     assigned_at = models.DateTimeField(auto_now_add=True)
 
-    class Meta:
-        # A recipient can only have a specific badge once
-        unique_together = ('badge', 'recipient')
-
     def __str__(self):
         return f"{self.badge.title} -> {self.recipient.username}"
 
@@ -89,4 +85,42 @@ class Like(models.Model):
 
     def __str__(self):
         return f"{self.user.username} liked {self.badge_assignment}"
+
+
+class Notification(models.Model):
+    user = models.ForeignKey(
+        User, 
+        on_delete=models.CASCADE, 
+        related_name='notifications'
+    )
+    text = models.TextField()
+    link = models.CharField(max_length=500, blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_read = models.BooleanField(default=False)
+    is_dismissed = models.BooleanField(default=False)
+    notification_type = models.CharField(max_length=50, default='general')
+
+    def __str__(self):
+        return f"Notification for {self.user.username}: {self.text[:30]}"
+
+
+class Follow(models.Model):
+    follower = models.ForeignKey(
+        User, 
+        on_delete=models.CASCADE, 
+        related_name='following'
+    )
+    followed = models.ForeignKey(
+        User, 
+        on_delete=models.CASCADE, 
+        related_name='followers'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('follower', 'followed')
+
+    def __str__(self):
+        return f"{self.follower.username} follows {self.followed.username}"
+
 

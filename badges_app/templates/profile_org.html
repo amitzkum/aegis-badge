@@ -21,9 +21,11 @@
                     {{ profile_user.org_description|default:"No organization bio added yet." }}
                 </p>
                 
-                <div class="flex justify-center md:justify-start gap-6 mt-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <div class="flex justify-center md:justify-start gap-5 mt-4 text-xs font-semibold text-slate-500 uppercase tracking-wider flex-wrap">
                     <div>Authority Since: <span class="text-slate-300">{{ profile_user.date_joined|date:"M Y" }}</span></div>
                     <div>Badges Authorized: <span class="text-indigo-400">{{ badges_created.count }}</span></div>
+                    <div>Followers: <span class="text-indigo-400">{{ profile_user.followers.count }}</span></div>
+                    <div>Following: <span class="text-indigo-400">{{ profile_user.following.count }}</span></div>
                 </div>
             </div>
 
@@ -37,6 +39,24 @@
                         Go to Org Dashboard
                     </a>
                 </div>
+            {% else %}
+                {% if user.is_authenticated %}
+                    <div class="flex flex-col gap-2 mt-4 md:mt-0 flex-shrink-0 w-full md:w-auto">
+                        {% if is_following %}
+                            <button hx-post="{% url 'toggle_follow' profile_user.username %}" 
+                                    hx-swap="outerHTML"
+                                    class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-5 py-2.5 rounded-xl text-sm font-semibold transition text-center focus:outline-none">
+                                Following
+                            </button>
+                        {% else %}
+                            <button hx-post="{% url 'toggle_follow' profile_user.username %}" 
+                                    hx-swap="outerHTML"
+                                    class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition text-center shadow-lg shadow-indigo-500/10 focus:outline-none">
+                                Follow
+                            </button>
+                        {% endif %}
+                    </div>
+                {% endif %}
             {% endif %}
         </div>
     </div>

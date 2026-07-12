@@ -8,7 +8,7 @@
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-900 pb-6">
         <div>
             <h1 class="text-3xl font-extrabold text-white tracking-tight">Organization Control Panel</h1>
-            <p class="text-slate-400 text-sm mt-1">Propose badge designs, allot achievements, and manage current credentials.</p>
+            <p class="text-slate-400 text-sm mt-1">Create badge designs, allot achievements, and manage current credentials.</p>
         </div>
         <div class="flex items-center gap-2">
             <span class="text-xs font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-3 py-1.5 rounded-full">
@@ -46,7 +46,7 @@
                 </div>
 
                 <button type="submit" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl transition shadow-lg shadow-indigo-500/15">
-                    Submit Proposal
+                    Create Badge
                 </button>
             </form>
         </div>
@@ -80,9 +80,9 @@
                 </form>
             {% else %}
                 <div class="bg-slate-950 border border-slate-850 p-6 rounded-2xl text-center text-slate-500 relative z-10 mt-6">
-                    <p class="font-semibold text-amber-400/90 text-sm mb-2">No Approved Badges Available</p>
+                    <p class="font-semibold text-amber-400/90 text-sm mb-2">No Badges Available</p>
                     <p class="text-xs leading-relaxed max-w-xs mx-auto">
-                        You do not have any approved badge designs yet. Propose a badge design first using the form on the left. Once the admin approves it, it will show up here.
+                        You have not created any badge designs yet. Please design and create a badge using the form on the left first.
                     </p>
                 </div>
             {% endif %}
@@ -99,8 +99,8 @@
             {% if created_badges %}
                 <div class="flex flex-col gap-3">
                     {% for badge in created_badges %}
-                        <div class="bg-slate-950/60 border border-slate-850 p-3 rounded-2xl flex items-center gap-3">
-                            <div class="h-10 w-10 bg-slate-900 rounded-xl border border-slate-800 flex-shrink-0 flex items-center justify-center p-1.5 overflow-hidden">
+                        <a href="{% url 'badge_detail' badge.id %}" class="bg-slate-950/60 hover:bg-slate-950 border border-slate-850 hover:border-slate-800 p-3 rounded-2xl flex items-center gap-3 transition duration-200 group">
+                            <div class="h-10 w-10 bg-slate-900 rounded-xl border border-slate-800 flex-shrink-0 flex items-center justify-center p-1.5 overflow-hidden group-hover:scale-105 transition duration-200">
                                 {% if badge.image %}
                                     <img src="{{ badge.image.url }}" alt="{{ badge.title }}" class="h-full w-full object-contain">
                                 {% else %}
@@ -108,21 +108,17 @@
                                 {% endif %}
                             </div>
                             <div class="flex-grow min-w-0">
-                                <h4 class="text-sm font-bold text-white truncate">{{ badge.title }}</h4>
+                                <h4 class="text-sm font-bold text-white group-hover:text-indigo-400 transition truncate">{{ badge.title }}</h4>
                                 <p class="text-[10px] text-slate-500 mt-0.5 truncate">{{ badge.description }}</p>
                             </div>
-                            <div>
-                                {% if badge.is_approved %}
-                                    <span class="text-[10px] font-bold bg-emerald-500/10 text-emerald-450 border border-emerald-500/20 px-2 py-0.5 rounded-full text-emerald-400">Approved</span>
-                                {% else %}
-                                    <span class="text-[10px] font-bold bg-amber-500/10 text-amber-450 border border-amber-500/20 px-2 py-0.5 rounded-full text-amber-400">Pending</span>
-                                {% endif %}
+                            <div class="bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[10px] font-bold px-2.5 py-0.5 rounded-lg shrink-0">
+                                {{ badge.allotment_count }} Allotted
                             </div>
-                        </div>
+                        </a>
                     {% endfor %}
                 </div>
             {% else %}
-                <p class="text-sm text-slate-500 text-center py-6">No designs proposed yet.</p>
+                <p class="text-sm text-slate-500 text-center py-6">No designs created yet.</p>
             {% endif %}
         </div>
 
@@ -137,7 +133,8 @@
                             <tr class="text-slate-450 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                                 <th class="pb-3 pr-4">Recipient</th>
                                 <th class="pb-3 px-4">Badge Title</th>
-                                <th class="pb-3 px-4">Date Awarded</th>
+                                <th class="pb-3 px-4 text-center">Times Awarded</th>
+                                <th class="pb-3 px-4">Last Awarded</th>
                                 <th class="pb-3 pl-4 text-right">Actions</th>
                             </tr>
                         </thead>
@@ -152,17 +149,22 @@
                                     <td class="py-3.5 px-4 font-medium text-indigo-400">
                                         {{ allotment.badge.title }}
                                     </td>
+                                    <td class="py-3.5 px-4 text-center font-bold text-slate-200">
+                                        <span class="bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[11px] px-2.5 py-0.5 rounded-full">
+                                            x{{ allotment.count }}
+                                        </span>
+                                    </td>
                                     <td class="py-3.5 px-4 text-xs text-slate-500">
-                                        {{ allotment.assigned_at|date:"M d, Y" }}
+                                        {{ allotment.assigned_at_latest|date:"M d, Y" }}
                                     </td>
                                     <td class="py-3.5 pl-4 text-right">
                                         <!-- HTMX Revoke action deletes the row instantly -->
-                                        <button hx-post="{% url 'revoke_badge' allotment.id %}" 
-                                                hx-confirm="Are you sure you want to revoke the '{{ allotment.badge.title }}' badge from {{ allotment.recipient.username }}?"
+                                        <button hx-post="{% url 'revoke_badge' allotment.primary_assignment_id %}" 
+                                                hx-confirm="Are you sure you want to revoke all '{{ allotment.badge.title }}' badges from {{ allotment.recipient.username }}?"
                                                 hx-target="closest tr" 
                                                 hx-swap="outerHTML"
                                                 class="text-xs font-bold text-rose-400 hover:text-rose-350 hover:underline transition">
-                                            Revoke
+                                            Revoke All
                                         </button>
                                     </td>
                                 </tr>

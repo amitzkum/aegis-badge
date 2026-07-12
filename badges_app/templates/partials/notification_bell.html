@@ -1,0 +1,91 @@
+<div id="{{ container_id }}" 
+     hx-trigger="refreshNotifications from:body" 
+     hx-get="{% url 'notification_bell' %}?device={{ device }}" 
+     hx-swap="outerHTML">
+
+    <!-- Bell Icon Trigger -->
+    <button @click="dropdownOpen = !dropdownOpen" 
+            class="relative p-2 rounded-xl hover:bg-slate-900 border border-slate-900 hover:border-slate-800 text-slate-400 hover:text-white transition duration-200 focus:outline-none">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+        </svg>
+        {% if unread_count > 0 %}
+            <span class="absolute -top-0.5 -right-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-rose-600 text-[9px] font-extrabold text-white ring-2 ring-slate-950 px-1 min-w-[18px]">
+                {{ unread_count }}
+            </span>
+        {% endif %}
+    </button>
+
+    <!-- Dropdown Panel -->
+    <div x-show="dropdownOpen" 
+         @click.away="dropdownOpen = false"
+         x-transition:enter="transition ease-out duration-100"
+         x-transition:enter-start="opacity-0 scale-95"
+         x-transition:enter-end="opacity-100 scale-100"
+         x-transition:leave="transition ease-in duration-75"
+         x-transition:leave-start="opacity-100 scale-100"
+         x-transition:leave-end="opacity-0 scale-95"
+         class="absolute right-0 mt-3 w-80 rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl z-50 overflow-hidden"
+         style="display: none;">
+         
+        <!-- Header -->
+        <div class="px-4 py-3 border-b border-slate-850 bg-slate-950 flex items-center justify-between">
+            <span class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                🔔 Notifications
+            </span>
+            {% if unread_count > 0 %}
+                <button hx-post="{% url 'mark_all_read' %}" 
+                        hx-swap="none"
+                        class="text-[10px] font-bold text-indigo-400 hover:text-indigo-350 hover:underline transition">
+                    Mark all read
+                </button>
+            {% endif %}
+        </div>
+        
+        <!-- Notifications List -->
+        <div class="max-h-72 overflow-y-auto divide-y divide-slate-850/60">
+            {% if notifications %}
+                {% for notification in notifications %}
+                    <div class="px-4 py-3 hover:bg-slate-950/30 transition duration-150 relative group flex gap-2.5 items-start {% if not notification.is_read %}bg-indigo-500/5{% endif %}">
+                        
+                        <!-- Unread Status Dot -->
+                        {% if not notification.is_read %}
+                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 flex-shrink-0" title="Unread"></span>
+                        {% else %}
+                            <span class="w-1.5 h-1.5 rounded-full bg-transparent mt-1.5 flex-shrink-0"></span>
+                        {% endif %}
+                        
+                        <div class="flex-grow min-w-0">
+                            {% if notification.link %}
+                                <a href="{{ notification.link }}" class="text-xs text-slate-300 hover:text-white leading-relaxed block pr-5">
+                                    {{ notification.text }}
+                                </a>
+                            {% else %}
+                                <p class="text-xs text-slate-350 leading-relaxed pr-5">
+                                    {{ notification.text }}
+                                </p>
+                            {% endif %}
+                            <span class="text-[9px] text-slate-500 mt-1.5 block">
+                                {{ notification.created_at|timesince }} ago
+                            </span>
+                        </div>
+                        
+                        <!-- Dismiss "X" Button (hides and preserves in DB) -->
+                        <button hx-post="{% url 'dismiss_notification' notification.id %}" 
+                                hx-swap="none"
+                                class="text-slate-500 hover:text-rose-500 p-0.5 rounded transition absolute right-3 top-3 opacity-0 group-hover:opacity-100 focus:opacity-100 duration-150"
+                                title="Dismiss">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="px-4 py-8 text-center text-xs text-slate-500 bg-slate-900/10">
+                    No new notifications.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>

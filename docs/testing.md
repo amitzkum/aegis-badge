@@ -32,9 +32,9 @@ Tests verify database integrity and custom property attributes.
   * Asserts that `str(user)` returns the organization's display name or username correctly.
 * **`test_badge_creation`**:
   * Asserts that badge templates start with `is_approved=False` (pending admin approval) when first proposed.
-* **`test_badge_assignment_uniqueness`**:
+* **`test_badge_assignment_multiples_allowed`**:
   * Asserts that a badge assignment is successfully created.
-  * Asserts that attempting to allot the same badge to the same participant a second time raises a database `IntegrityError` (prevents duplicate credentials).
+  * Asserts that multiple allotments of the same badge design to the same recipient can be created successfully in the database.
 * **`test_like_uniqueness`**:
   * Asserts that a participant can successfully like an allotted badge on a profile.
   * Asserts that double-liking the same badge assignment raises a database `IntegrityError` (prevents like count manipulation).
@@ -83,6 +83,15 @@ Tests verify the return payloads and structural effects of AJAX endpoints.
   * Asserts that the issuing organization can successfully revoke (delete) a badge assignment.
 * **`test_htmx_admin_deletions`**:
   * Asserts that administrators can delete any user or badge template, verifying that the database record is removed.
+* **`test_notifications_system`**:
+  * Asserts that awarding a badge automatically creates a notification for the recipient.
+  * Asserts that the notification bell endpoint returns a partial HTML fragment containing the notification.
+  * Asserts that dismissing a notification correctly sets `is_dismissed` and `is_read` to `True`.
+* **`test_following_system`**:
+  * Asserts that a logged-in user can follow another user or organization, yielding a dynamic "Following" button.
+  * Asserts that a push notification is automatically generated for the followed user.
+  * Asserts that a subsequent toggle deletes the follow record and reverts the button to "Follow".
+  * Asserts that self-following is blocked and returns `403 Forbidden`.
 
 ---
 

@@ -23,7 +23,12 @@ urlpatterns = [
     path('admin/delete-user/<int:user_id>/', views.admin_delete_user, name='admin_delete_user'),
     path('admin/delete-badge/<int:badge_id>/', views.admin_delete_badge, name='admin_delete_badge'),
     
+    path('notifications/bell/', views.notification_bell, name='notification_bell'),
+    path('notifications/dismiss/<int:notification_id>/', views.dismiss_notification, name='dismiss_notification'),
+    path('notifications/mark-read/', views.mark_all_read, name='mark_all_read'),
+    
     path('assignment/<int:assignment_id>/like/', views.toggle_like, name='toggle_like'),
+    path('user/<str:username>/toggle-follow/', views.toggle_follow, name='toggle_follow'),
     path('badge/<int:badge_id>/', views.badge_detail, name='badge_detail'),
     path('privacy-policy/', views.privacy_policy, name='privacy_policy'),
     path('terms-of-service/', views.terms_of_service, name='terms_of_service'),
